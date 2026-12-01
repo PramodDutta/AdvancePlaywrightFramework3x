@@ -20,6 +20,8 @@ import { DataGenerator } from '@utils/DataGenerator';
 const FIRST_ITEM_ID = 'test-allthethings-tshirt-red';
 const log = createLogger('e2e-checkout');
 
+
+
 test.describe('@P0 @Regression E2E @Checkout Checkout Feature', () => {
     // Step 1 — every test in this suite starts already logged in.
 
