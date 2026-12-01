@@ -44,7 +44,7 @@ AdvancePlaywrightFramework3x
 
 ## Getting started
 
-Prerequisites: Node.js 20 or newer.
+Use Node.js 20.19+ on the 20.x line, 22.13+ on the 22.x line, or Node.js 24 LTS.
 
 ```bash
 git clone https://github.com/PramodDutta/AdvancePlaywrightFramework3x.git
@@ -58,6 +58,10 @@ npx playwright test            # run the suite
 ```
 
 ## Running tests
+
+Run `npm run lint` to check the TypeScript specs, page objects, fixtures, API clients, and shared utilities. The Playwright rules catch missing awaits on supported actions and assertions, fixed sleeps, forced actions, and debugger pauses. Specs also reject focused tests, unconditional skips, and tests without assertions. Page-object assertions such as `assertOrderComplete()` count, and the live LLM test can still skip when its provider is unavailable.
+
+In a clone, `npm ci` or `npm install` enables the Git pre-push hook. Each push runs `npm run lint` on the working tree. If it fails, Git stops the push. To check just the checkout demo while fixing it, run `npm run lint -- src/tests/e2e/e2e-checkout-eslint-error.spec.ts`.
 
 ```bash
 npx playwright test                          # all tests
@@ -1049,7 +1053,7 @@ Sync readers (CSV, YAML) can drive test generation at collection time. Async rea
 
 ## CI
 
-[.github/workflows/playwright.yml](.github/workflows/playwright.yml) runs the suite on every push and pull request to `main`/`master`: installs dependencies and browsers, runs the tests headless, and uploads the Playwright HTML report as a build artifact.
+The [Playwright workflow](.github/workflows/playwright.yml) runs on pushes and pull requests to `main` and `master`. After `npm ci`, it runs `npm run lint`. A lint error stops the job before browser installation. When lint passes, the job installs the browsers, runs the tests headless, and uploads the Playwright HTML report.
 
 ## Author
 
