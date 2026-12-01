@@ -4,7 +4,7 @@ An end-to-end test automation framework built on **Playwright + TypeScript**, us
 
 Built by [The Testing Academy](https://thetestingacademy.com).
 
-[Getting started](#getting-started) · [Quality gates](#quality-gates) · [Running tests](#running-tests) · [Codex run screenshots](#error_user-login-in-the-visual-report)
+[Getting started](#getting-started) · [Running tests](#running-tests) · [Codex run screenshots](#error_user-login-in-the-visual-report) · [Framework chapters](#framework-layers) · [Quality gates](#quality-gates)
 
 ## Tech stack
 
@@ -58,37 +58,6 @@ cp .env.example .env           # then edit .env with your values
 
 npx playwright test            # run the suite
 ```
-
-## Quality gates
-
-![Before push: ESLint and TypeScript. Before a PR: five code review gates. In CI: ESLint and Playwright.](docs/images/quality-gates.webp)
-
-**Before pushing**, run the checks below. In a clone, `npm ci` or `npm install` enables the [pre-push hook](.githooks/pre-push). It checks the working tree in this order and stops the push if either command fails.
-
-```bash
-npm run lint
-npm run typecheck
-```
-
-The [Playwright ESLint rules](eslint.config.mjs) catch missing awaits on supported calls, fixed sleeps, forced actions, and debugger pauses. Spec rules also catch focused tests, unconditional skips, and missing assertions. The type check compiles the framework and its Playwright configuration with [strict TypeScript settings](tsconfig.json) and emits no files.
-
-To see a failure locally, run `npm run lint -- --no-inline-config src/tests/e2e/e2e-checkout-eslint-error.spec.ts`. This ignores the teaching spec's inline suppression and reports the intentional violations.
-
-**Before opening a pull request**, review the diff against all five gates. Record a file and line, command result, or report artifact for each decision. Mark any check you could not run as **unverified**. [Review evidence guide](rules/quality-gates.md)
-
-| Review gate | What to check in this framework |
-| --- | --- |
-| [Framework patterns](rules/03_framework%20patterns.md) | Reuse the existing fixtures and page objects. For a TTACart journey, end each visual step on the page named in its title. |
-| [AI slop review](rules/01_ai-slop.md) | Verify unfamiliar methods exist and the assertion would catch the regression. For login, check that the inventory loads after sign-in. |
-| [Avoid overengineering](rules/04_overengineer.md) | Identify the current caller and requirement for a new helper, class, or dependency. Check whether an existing component already handles it. |
-| [Code security](rules/02_code-security.md) | Check what credentials could appear in screenshots, traces, logs, or AI prompts. Review npm advisories when dependencies change. |
-| [Ponytail review](rules/05_ponytail_Review.md) | Remove duplication while preserving evidence. A GET after a booking update proves persistence, so keep that assertion. |
-
-The [Codex login screenshots](#error_user-login-in-the-visual-report) show two gates in practice: the login step masks the password hint, and the next step captures the product inventory after its assertions pass.
-
-**In GitHub Actions**, pushes and PRs targeting `main` or `master` run ESLint before browser installation. If lint passes, the job installs browsers and runs Playwright headless. TypeScript checking runs in the local pre-push hook. [CI workflow](.github/workflows/playwright.yml)
-
-The [checkout lint demo](src/tests/e2e/e2e-checkout-eslint-error.spec.ts) also illustrates a separate runner check. Its inline ESLint suppression allows lint to pass, but the committed `test.only` still stops full-suite CI because Playwright enables `forbidOnly` there. [Runner configuration](playwright.config.ts)
 
 ## Running tests
 
@@ -254,6 +223,8 @@ npx playwright show-trace tta-report/traces/trace_1.zip
 
 ## Framework layers
 
+Each chapter pairs a handwritten guide generated with Codex with the code it describes. For screenshots from an actual run, see the [error_user login report](#error_user-login-in-the-visual-report).
+
 A spec asks [test-base.ts](src/fixtures/test-base.ts) for the page objects it needs, or for a ready state such as a logged-in user. Every page object extends `BasePage`, which gives it an action wrapper (`el`), a scoped logger (`log`) and a `goto()` that resolves against `baseURL`.
 
 ```mermaid
@@ -280,6 +251,8 @@ API specs take a parallel path with no browser: raw `request` calls ([08](#08-ra
 ### 01: BasePage
 
 **Concept:** [BasePage](src/pages/BasePage.ts) is the abstract parent of every TTACart page object. It gives each subclass the `page`, an `el` action wrapper, a `log` tagged with the page's name, and a `goto(path)` helper that navigates relative to `baseURL`.
+
+![BasePage shares navigation, element actions, and a logger while each page object owns its locators.](docs/images/chapters/01-base-page.webp)
 
 **Why:** Without it, every page object repeats the same constructor wiring and hard-codes full URLs, so switching environments means editing every page.
 
@@ -340,6 +313,8 @@ export class CartPage extends BasePage {
 
 **Concept:** [UtilElementLocator](src/utils/UtilElementLocator.ts) is a thin wrapper over Playwright actions (click, fill, read text, waits, selects). Every method takes a `Flex` target, either a CSS string or a `Locator`, and uses one default timeout of 15 seconds.
 
+![The element utility accepts a selector or locator and awaits the requested Playwright action.](docs/images/chapters/02-element-locators.webp)
+
 **Why:** It gives every action one place for logging and timeouts, so a page object writes `this.el.click(btn)` and the debug log records exactly what was clicked.
 
 **Q&A: why use this?**
@@ -396,6 +371,8 @@ async loginAs(username: string, password: string): Promise<void> {
 
 **Concept:** [logger.ts](src/utils/logger.ts) wraps winston. `createLogger(scope)` returns a child logger that stamps every line with its scope, so `[LoginPage]` tells you which page wrote it.
 
+![A LoginPage logger labels its messages before Winston writes them to the console and log file.](docs/images/chapters/03-scoped-logger.webp)
+
 **Why:** `console.log` leaves a wall of untagged output and nothing on disk. This writes colourised console lines plus a plain-text `logs/combined.log`.
 
 **Q&A: why use this?**
@@ -437,6 +414,8 @@ Output from a checkout run with `LOG_LEVEL=debug`:
 ### 04: TTACart page objects (checkout journey)
 
 **Concept:** Seven page objects, one per TTACart screen. Each has a static `PATH`, private `data-test` locators, and intent-level methods such as `addToCart(id)`, `fillGuest()` and `total()`.
+
+![The checkout journey goes from login and inventory through cart and customer details to order confirmation.](docs/images/chapters/04-checkout-pages.webp)
 
 **Why:** A checkout test then reads like the user journey, and a selector change on any screen is fixed in exactly one file.
 
@@ -501,6 +480,8 @@ test('standard_user buys the backpack', async ({ page }) => {
 
 **Concept:** [test-base.ts](src/fixtures/test-base.ts) extends Playwright's `test` with one fixture per page object plus four state fixtures (`validLogin`, `invalidLogin`, `loginWithInventory`, `loginWithSelectedItem`). A test lists what it needs in its parameters and gets it built, or set up, before the body runs.
 
+![State fixtures build from a valid login to loaded inventory to an item in the cart.](docs/images/chapters/05-fixtures.webp)
+
 **Why:** Specs stop repeating `new LoginPage(page)` and the same login code, and setup runs only for the tests that ask for it.
 
 **Q&A: why use this?**
@@ -554,6 +535,8 @@ test('should reject login for a locked-out user', async ({ page, invalidLogin })
 
 **Concept:** `visualStep(page, title, body)` from [visualSteps.ts](src/utils/visualSteps.ts) is `test.step` plus a screenshot taken when the body ends, attached under the `step-<index>-` name the TTA report pins beside that step.
 
+![A named visual step runs its action and assertion, then optionally attaches a masked screenshot.](docs/images/chapters/06-visual-steps.webp)
+
 **Why:** The report shows what each step left on screen, without numbering `shot(page, index, name)` calls by hand.
 
 **Q&A: why use this?**
@@ -601,6 +584,8 @@ The step index is a per-test counter, which matches the reporter's numbering onl
 
 **Concept:** [env.ts](src/config/env.ts) is the one reader of `.env`: `envOr(key, fallback)` for values with a safe default, `requireEnv(key)` to fail fast, `assertEnv(...keys)` to check several at once. [credentials.ts](src/config/credentials.ts) and [DataGenerator.ts](src/utils/DataGenerator.ts) build on it.
 
+![Environment helpers provide settings while builders generate synthetic data with stable expected fields.](docs/images/chapters/07-environment-data.webp)
+
 **Why:** Missing and blank values are handled in one place, instead of `process.env.X || 'y'` scattered through specs.
 
 **Q&A: why use this?**
@@ -641,6 +626,8 @@ await checkoutStepOnePage.fillGuest(customer);
 ### 08: Raw API tests
 
 **Concept:** The specs in [01_restfulbooker_raw/](src/tests/apiTests/01_restfulbooker_raw/) call the restful-booker REST API through Playwright's built-in `request` fixture, with no browser, page objects or API client class.
+
+![A raw API test sets the Booker URL, posts a booking and checks the response.](docs/images/chapters/08-raw-api.webp)
 
 **Why:** API calls run in about a second, and writing each request out in the spec shows exactly what is sent and what comes back.
 
@@ -686,6 +673,8 @@ expect(responseData.status()).toBe(403);
 ### 09: ApiHelper
 
 **Concept:** [ApiHelper](src/utils/ApiHelper.ts) is a small generic class that wraps Playwright's HTTP calls behind `get`, `post`, `put`, `patch` and `delete`, with helpers to parse JSON and check the status. It knows nothing about bookings, so any spec can use it.
+
+![ApiHelper wraps Playwright HTTP operations and response parsing while BookingApi owns booking behavior.](docs/images/chapters/09-api-helper.webp)
 
 **Why:** Raw specs repeat the same request, status check and `response.json()` lines, and one class gives that code a single home.
 
@@ -738,6 +727,8 @@ expect(api.isSuccess(response)).toBe(true);
 ### 10: BookingApi service and fixture
 
 **Concept:** [BookingApi](src/api/BookingApi.ts) is a service object for restful-booker, built on `ApiHelper`, with typed methods such as `createBooking` and `updateBooking`. [booker.fixture.ts](src/fixtures/booker.fixture.ts) hands a ready instance to each test, and [booking.data.ts](src/testdata/booking.data.ts) builds random payloads through `DataGenerator`.
+
+![The booking fixture supplies the service, which renews a rejected managed token once.](docs/images/chapters/10-booking-service.webp)
 
 **Why:** Specs read as booking steps, while URLs, headers and auth tokens stay in one class.
 
@@ -801,6 +792,8 @@ test.describe.serial('@e2e @P0 Level 3 - Booking lifecycle (token from fixture)'
 
 **Concept:** [jsonpath-plus](https://github.com/JSONPath-Plus/JSONPath) reads a value out of JSON with a path string such as `$.booking.bookingdates.checkin`, the way XPath reads XML. The spec in [04_jsonpathplus/](src/tests/apiTests/04_jsonpathplus/) checks every field of the create-booking response by its path.
 
+![JSONPath selects the booking firstname so the spec can compare it with the submitted value.](docs/images/chapters/11-jsonpath.webp)
+
 **Why:** A path names the exact field under test, which keeps assertions readable on deep, nested responses.
 
 **Q&A: why use this?**
@@ -845,6 +838,8 @@ expect(checkin).toBe(payload.bookingdates.checkin);
 ### 12: JSON Schema validation (AJV)
 
 **Concept:** [AJV](https://ajv.js.org/) checks a JSON response against a JSON Schema: which fields must exist, their types, formats such as dates, and whether extra fields are allowed. The schema lives in [src/testdata/jsonschema/create-booking.schema.json](src/testdata/jsonschema/create-booking.schema.json), apart from the spec.
+
+![AJV checks required fields, types, and date formats before the test checks specific values.](docs/images/chapters/12-json-schema.webp)
 
 **Why:** Value checks confirm that what you sent came back; a schema check also catches a changed contract, such as a renamed field or a number turned into a string, on fields you never assert on.
 
@@ -900,6 +895,8 @@ data/booking/totalprice must be number, data/booking/bookingdates/checkin must m
 ### 13: LLM Gateway and AI test data
 
 **Concept:** [LLMGateway.ts](src/ai/LLMGateway.ts) is one class that sends a prompt to whichever LLM provider your company allows (Groq, OpenRouter, OpenAI, Anthropic Claude or DeepSeek) and gives back parsed JSON, or writes it to a file. [DataGenerator.checkoutCustomerAI()](src/utils/DataGenerator.ts) uses it to create the checkout customer in [e2e-checkout_DataGenAI.spec.ts](src/tests/aiTests/e2e-checkout_DataGenAI.spec.ts), with its prompt kept in [src/ai/prompts/](src/ai/prompts/checkoutCustomer.prompt.md).
+
+![The gateway requests synthetic checkout details from a configured provider and returns parsed JSON.](docs/images/chapters/13-llm-gateway.webp)
 
 **Why:** Teams get approval for different providers, so a test should ask for "an LLM" and let `.env` decide which one, instead of each test speaking one vendor's API.
 
@@ -961,7 +958,9 @@ Override any model with `<PROVIDER>_MODEL`, for example `GROQ_MODEL=...`.
 
 ### 14: AI agent factory and the four agents
 
-**Concept:** [agentFactory.ts](src/ai/agents/agentFactory.ts) turns **a prompt file plus a JSON Schema** into an AI agent. `createAgent({ name, prompt, schema })` returns an agent whose `run(vars)` fills the prompt's `{{PLACEHOLDERS}}`, calls the [LLMGateway](src/ai/LLMGateway.ts), validates the reply with AJV and returns typed data. Four agents are built on it: **Test Data**, **RCA**, **Flaky** and **Self-Healer**, and each one feeds a tab of the TTA report.
+**Concept:** [agentFactory.ts](src/ai/agents/agentFactory.ts) turns **a prompt file plus a JSON Schema** into an AI agent. `createAgent({ name, prompt, schema })` returns an agent whose `run(vars)` fills the prompt's `{{PLACEHOLDERS}}`, calls the [LLMGateway](src/ai/LLMGateway.ts), validates the reply with AJV and returns typed data. The **Test Data**, **RCA** and **Self-Healer** agents use the factory. The **Flaky** tab compares saved run outcomes separately.
+
+![The report shows generated data, failure analysis, verified locator suggestions, and historical outcome changes.](docs/images/chapters/14-agents.webp)
 
 **Why:** Without a factory, every agent re-implements prompt loading, JSON parsing, validation and report wiring. With it, a new agent is about 20 lines, and every agent behaves the same way: same provider rules, same validation, same error handling.
 
@@ -1104,3 +1103,34 @@ The [Playwright workflow](.github/workflows/playwright.yml) runs on pushes and p
 ## Author
 
 **Pramod Dutta**, [The Testing Academy](https://thetestingacademy.com)
+
+## Quality gates
+
+**Before pushing**, run the checks below. In a clone, `npm ci` or `npm install` enables the [pre-push hook](.githooks/pre-push). It checks the working tree in this order and stops the push if either command fails.
+
+```bash
+npm run lint
+npm run typecheck
+```
+
+The [Playwright ESLint rules](eslint.config.mjs) catch missing awaits on supported calls, fixed sleeps, forced actions, and debugger pauses. Spec rules also catch focused tests, unconditional skips, and missing assertions. The type check compiles the framework and its Playwright configuration with [strict TypeScript settings](tsconfig.json) and emits no files.
+
+To see a failure locally, run `npm run lint -- --no-inline-config src/tests/e2e/e2e-checkout-eslint-error.spec.ts`. This ignores the teaching spec's inline suppression and reports the intentional violations.
+
+**Before opening a pull request**, review the diff against all five gates. Record a file and line, command result, or report artifact for each decision. Mark any check you could not run as **unverified**. [Review evidence guide](rules/quality-gates.md)
+
+| Review gate | What to check in this framework |
+| --- | --- |
+| [Framework patterns](rules/03_framework%20patterns.md) | Reuse the existing fixtures and page objects. For a TTACart journey, end each visual step on the page named in its title. |
+| [AI slop review](rules/01_ai-slop.md) | Verify unfamiliar methods exist and the assertion would catch the regression. For login, check that the inventory loads after sign-in. |
+| [Avoid overengineering](rules/04_overengineer.md) | Identify the current caller and requirement for a new helper, class, or dependency. Check whether an existing component already handles it. |
+| [Code security](rules/02_code-security.md) | Check what credentials could appear in screenshots, traces, logs, or AI prompts. Review npm advisories when dependencies change. |
+| [Ponytail review](rules/05_ponytail_Review.md) | Remove duplication while preserving evidence. A GET after a booking update proves persistence, so keep that assertion. |
+
+The [Codex login screenshots](#error_user-login-in-the-visual-report) show two gates in practice: the login step masks the password hint, and the next step captures the product inventory after its assertions pass.
+
+**In GitHub Actions**, pushes and PRs targeting `main` or `master` run ESLint before browser installation. If lint passes, the job installs browsers and runs Playwright headless. TypeScript checking runs in the local pre-push hook. [CI workflow](.github/workflows/playwright.yml)
+
+The [checkout lint demo](src/tests/e2e/e2e-checkout-eslint-error.spec.ts) also illustrates a separate runner check. Its inline ESLint suppression allows lint to pass, but the committed `test.only` still stops full-suite CI because Playwright enables `forbidOnly` there. [Runner configuration](playwright.config.ts)
+
+![ESLint and TypeScript run before push, five manual gates guide review, and CI runs ESLint and Playwright.](docs/images/quality-gates.webp)
