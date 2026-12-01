@@ -12,7 +12,7 @@
  * numbering) and attach the PNG under that exact name.
  */
 
-import { test, type Page, type TestInfo } from '@playwright/test';
+import { test, type Locator, type Page, type TestInfo } from '@playwright/test';
 
 const ATTACH_SCREENSHOTS = process.env.ATTACH_SCREENSHOTS?.toLowerCase() === 'true';
 
@@ -31,6 +31,7 @@ export async function visualStep(
     page: Page,
     title: string,
     body: () => Promise<void>,
+    mask: Locator[] = [],
 ): Promise<void> {
     await test.step(title, async () => {
         await body();
@@ -41,7 +42,7 @@ export async function visualStep(
 
         if (ATTACH_SCREENSHOTS) {
             await info.attach(`step-${index}-${slugify(title)}`, {
-                body: await page.screenshot(),
+                body: await page.screenshot({ mask }),
                 contentType: 'image/png',
             });
         }

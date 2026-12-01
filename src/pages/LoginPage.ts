@@ -20,6 +20,7 @@ export class LoginPage extends BasePage {
     private readonly loginButton: Locator;
     private readonly errorBox: Locator;
     private readonly loginCredentialsHint: Locator;
+    readonly passwordHint: Locator;
 
     constructor(page: Page) {
         super(page, 'LoginPage');
@@ -28,6 +29,7 @@ export class LoginPage extends BasePage {
         this.loginButton = page.locator('[data-test="login-button"]');
         this.errorBox = page.locator('[data-test="error"]');
         this.loginCredentialsHint = page.locator('[data-test="login-credentials"]');
+        this.passwordHint = page.locator('[data-test="login-password"]');
     }
 
     async open(): Promise<void> {

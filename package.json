@@ -6,6 +6,7 @@
   "scripts": {
     "prepare": "git config --local core.hooksPath .githooks",
     "lint": "eslint",
+    "typecheck": "tsc --noEmit",
     "flaky": "node src/utils/deflakyRun.js"
   },
   "keywords": [],

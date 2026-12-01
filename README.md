@@ -61,7 +61,7 @@ npx playwright test            # run the suite
 
 Run `npm run lint` to check the TypeScript specs, page objects, fixtures, API clients, and shared utilities. The Playwright rules catch missing awaits on supported actions and assertions, fixed sleeps, forced actions, and debugger pauses. Specs also reject focused tests, unconditional skips, and tests without assertions. Page-object assertions such as `assertOrderComplete()` count, and the live LLM test can still skip when its provider is unavailable.
 
-In a clone, `npm ci` or `npm install` enables the Git pre-push hook. Each push runs `npm run lint` on the working tree. If it fails, Git stops the push. To check just the checkout demo while fixing it, run `npm run lint -- src/tests/e2e/e2e-checkout-eslint-error.spec.ts`.
+In a clone, `npm ci` or `npm install` enables the Git pre-push hook. Each push runs `npm run lint` followed by `npm run typecheck` on the working tree. Either failure stops the push. Before opening a PR, review the diff against the [five code review gates](rules/quality-gates.md). To see the intentional errors in the checkout lint demo, run `npm run lint -- --no-inline-config src/tests/e2e/e2e-checkout-eslint-error.spec.ts`.
 
 ```bash
 npx playwright test                          # all tests
@@ -80,10 +80,11 @@ npm run flaky                                              # DeFlaky flake check
 
 > Don't add `--reporter=...` when you want the TTA report: it replaces the reporters in `playwright.config.ts`, and the TTA report is not written.
 
-The e2e specs in [src/tests/e2e/](src/tests/e2e/) all run the same TTACart checkout, each showing a different technique:
+The [TTACart E2E specs](src/tests/e2e/) cover login and checkout.
 
 | Spec | Shows |
 |---|---|
+| [e2e_login-error-user.spec.ts](src/tests/e2e/e2e_login-error-user.spec.ts) | Login as `error_user` and verify the product inventory. See the [step screenshots](#error_user-login-in-the-visual-report). |
 | [e2e-checkout.spec.ts](src/tests/e2e/e2e-checkout.spec.ts) | Page-object fixtures, login in `beforeEach` |
 | [e2e-checkout-with-visualStep.spec.ts](src/tests/e2e/e2e-checkout-with-visualStep.spec.ts) | One `visualStep` per page, login included |
 | [e2e-checkout_validFixture.spec.ts](src/tests/e2e/e2e-checkout_validFixture.spec.ts) | `validLogin` and `invalidLogin` state fixtures |
@@ -193,6 +194,22 @@ start tta-report/index.html       # Windows
 - **Self-Heal tab:** replacement locators for any locator failure, each verified on the live page (Self-Healer agent).
 
 The AI tabs need an LLM key in `.env`. See [section 14](#14-ai-agent-factory-and-the-four-agents).
+
+#### error_user login in the visual report
+
+These screenshots come from the Chromium test run in Codex. The first visual step opens the empty login form and masks the page's password hint in the screenshot.
+
+![TTACart login form with empty fields and the displayed password hint masked](docs/images/error-user-login.png)
+
+The second step signs in as `error_user` and asserts that the Products heading and inventory items have loaded. The screenshot shows the page after both checks pass.
+
+![TTACart Products page with six inventory items after error_user signs in](docs/images/error-user-inventory.png)
+
+To reproduce the screenshots, run the spec with attachments enabled, then open `tta-report/index.html`.
+
+```bash
+CI=1 ATTACH_SCREENSHOTS=true npx playwright test src/tests/e2e/e2e_login-error-user.spec.ts --project=chromium
+```
 
 ### Playwright HTML report
 
