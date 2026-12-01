@@ -4,6 +4,8 @@ An end-to-end test automation framework built on **Playwright + TypeScript**, us
 
 Built by [The Testing Academy](https://thetestingacademy.com).
 
+[Getting started](#getting-started) · [Quality gates](#quality-gates) · [Running tests](#running-tests) · [Codex run screenshots](#error_user-login-in-the-visual-report)
+
 ## Tech stack
 
 | Area | Tool |
@@ -57,11 +59,38 @@ cp .env.example .env           # then edit .env with your values
 npx playwright test            # run the suite
 ```
 
+## Quality gates
+
+![Before push: ESLint and TypeScript. Before a PR: five code review gates. In CI: ESLint and Playwright.](docs/images/quality-gates.webp)
+
+**Before pushing**, run the checks below. In a clone, `npm ci` or `npm install` enables the [pre-push hook](.githooks/pre-push). It checks the working tree in this order and stops the push if either command fails.
+
+```bash
+npm run lint
+npm run typecheck
+```
+
+The [Playwright ESLint rules](eslint.config.mjs) catch missing awaits on supported calls, fixed sleeps, forced actions, and debugger pauses. Spec rules also catch focused tests, unconditional skips, and missing assertions. The type check compiles the framework and its Playwright configuration with [strict TypeScript settings](tsconfig.json) and emits no files.
+
+To see a failure locally, run `npm run lint -- --no-inline-config src/tests/e2e/e2e-checkout-eslint-error.spec.ts`. This ignores the teaching spec's inline suppression and reports the intentional violations.
+
+**Before opening a pull request**, review the diff against all five gates. Record a file and line, command result, or report artifact for each decision. Mark any check you could not run as **unverified**. [Review evidence guide](rules/quality-gates.md)
+
+| Review gate | What to check in this framework |
+| --- | --- |
+| [Framework patterns](rules/03_framework%20patterns.md) | Reuse the existing fixtures and page objects. For a TTACart journey, end each visual step on the page named in its title. |
+| [AI slop review](rules/01_ai-slop.md) | Verify unfamiliar methods exist and the assertion would catch the regression. For login, check that the inventory loads after sign-in. |
+| [Avoid overengineering](rules/04_overengineer.md) | Identify the current caller and requirement for a new helper, class, or dependency. Check whether an existing component already handles it. |
+| [Code security](rules/02_code-security.md) | Check what credentials could appear in screenshots, traces, logs, or AI prompts. Review npm advisories when dependencies change. |
+| [Ponytail review](rules/05_ponytail_Review.md) | Remove duplication while preserving evidence. A GET after a booking update proves persistence, so keep that assertion. |
+
+The [Codex login screenshots](#error_user-login-in-the-visual-report) show two gates in practice: the login step masks the password hint, and the next step captures the product inventory after its assertions pass.
+
+**In GitHub Actions**, pushes and PRs targeting `main` or `master` run ESLint before browser installation. If lint passes, the job installs browsers and runs Playwright headless. TypeScript checking runs in the local pre-push hook. [CI workflow](.github/workflows/playwright.yml)
+
+The [checkout lint demo](src/tests/e2e/e2e-checkout-eslint-error.spec.ts) also illustrates a separate runner check. Its inline ESLint suppression allows lint to pass, but the committed `test.only` still stops full-suite CI because Playwright enables `forbidOnly` there. [Runner configuration](playwright.config.ts)
+
 ## Running tests
-
-Run `npm run lint` to check the TypeScript specs, page objects, fixtures, API clients, and shared utilities. The Playwright rules catch missing awaits on supported actions and assertions, fixed sleeps, forced actions, and debugger pauses. Specs also reject focused tests, unconditional skips, and tests without assertions. Page-object assertions such as `assertOrderComplete()` count, and the live LLM test can still skip when its provider is unavailable.
-
-In a clone, `npm ci` or `npm install` enables the Git pre-push hook. Each push runs `npm run lint` followed by `npm run typecheck` on the working tree. Either failure stops the push. Before opening a PR, review the diff against the [five code review gates](rules/quality-gates.md). To see the intentional errors in the checkout lint demo, run `npm run lint -- --no-inline-config src/tests/e2e/e2e-checkout-eslint-error.spec.ts`.
 
 ```bash
 npx playwright test                          # all tests
