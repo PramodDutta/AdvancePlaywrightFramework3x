@@ -3,9 +3,9 @@ import playwright from 'eslint-plugin-playwright';
 
 export default [
     // Keep the default directory scan on TypeScript source, including when reports exist.
-    { ignores: ['*', '!src/', '**/*.{js,cjs,mjs}'] },
+    { ignores: ['*', '!src/', '!labs/', '**/*.{js,cjs,mjs}'] },
     {
-        files: ['src/{api,fixtures,pages,tests,utils}/**/*.ts'],
+        files: ['src/{api,fixtures,pages,tests,utils}/**/*.ts', 'labs/{sharding,hello-sharding}/**/*.ts'],
         languageOptions: { parser },
         plugins: { playwright },
         rules: {
@@ -19,7 +19,7 @@ export default [
         },
     },
     {
-        files: ['src/tests/**/*.ts'],
+        files: ['src/tests/**/*.ts', 'labs/{sharding,hello-sharding}/**/*.spec.ts'],
         rules: {
             'playwright/no-focused-test': 'error',
             'playwright/no-skipped-test': ['error', { allowConditional: { skip: true }, disallowFixme: true }],
