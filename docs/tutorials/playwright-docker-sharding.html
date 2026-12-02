@@ -4,24 +4,27 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Shard Playwright tests locally and in Docker · The Testing Academy</title>
+    <meta name="color-scheme" content="light dark">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=JetBrains+Mono:wght@400;500;700&amp;display=swap">
     <link rel="stylesheet" href="tutorial.css">
     <script src="tutorial.js" defer></script>
 </head>
 <body class="sharding">
     <a class="skip" href="#lesson">Skip to the lesson</a>
-    <header class="hero">
-        <div class="wrap hero-inner">
-            <p class="brand">The Testing Academy · Advance Playwright Framework 3x</p>
-            <h1>Shard Playwright tests locally and in Docker</h1>
-            <p>Run the same seven tests in two local processes and then in two containers. See how Playwright assigns independent and serial tests, and merge each run into one report.</p>
-        </div>
-    </header>
-
-    <div class="wrap layout">
-        <nav class="contents" aria-label="Lesson contents">
+    <div class="shell">
+        <aside class="sidebar" id="sidebar">
+            <a class="academy" href="https://app.thetestingacademy.com/playwright/"><b aria-hidden="true">T</b>The Testing Academy</a>
+            <div class="search-row" hidden>
+                <label class="search"><span class="magnifier" aria-hidden="true"></span><input id="filter" type="search" aria-label="Filter lesson sections" placeholder="Filter lesson sections"><kbd aria-hidden="true">/</kbd></label>
+            </div>
+            <nav class="contents" aria-label="Lesson contents">
             <h2>In this lesson</h2>
             <ul>
+                <li><a href="#basics">What is Playwright sharding?</a></li>
                 <li><a href="#checkout">Get the classroom branch</a></li>
+                <li><a href="#hello-world">Hello World in two shards</a></li>
                 <li><a href="#model">Shards and workers</a></li>
                 <li><a href="#source">Walk through the code</a></li>
                 <li><a href="#local">Run the lab locally</a></li>
@@ -32,9 +35,43 @@
                 <li><a href="#independence">Make tests shard-ready</a></li>
                 <li><a href="#practice">Practice and troubleshoot</a></li>
             </ul>
-        </nav>
+            <p id="empty-filter" role="status" hidden>No matching sections</p>
+            </nav>
+        </aside>
+        <div class="workspace">
+            <header class="topbar">
+                <button class="icon-button" id="menu" type="button" aria-controls="sidebar" aria-expanded="true" aria-label="Toggle lesson navigation" title="Toggle lesson navigation" hidden><span class="menu-icon" aria-hidden="true"></span></button>
+                <div class="breadcrumb"><a href="https://app.thetestingacademy.com/playwright/">Playwright practice</a><span aria-hidden="true">›</span><strong>Sharding</strong></div>
+                <a class="branch" href="https://github.com/PramodDutta/AdvancePlaywrightFramework3x/tree/playwright-shard">playwright-shard</a>
+                <button class="icon-button" id="theme" type="button" aria-label="Dark mode" aria-pressed="false" title="Dark mode" hidden><span aria-hidden="true"></span></button>
+            </header>
 
-        <main id="lesson">
+        <main id="lesson" tabindex="-1">
+            <header class="hero">
+                <div class="hero-copy">
+                    <p class="brand">The Testing Academy · Advance Playwright Framework 3x</p>
+                    <h1>Shard Playwright tests <em>locally</em> and in Docker</h1>
+                    <p>Run the same seven tests in two local processes and then in two containers. See how Playwright assigns independent and serial tests, and merge each run into one report.</p>
+                    <div class="actions"><a class="action primary" href="#basics">Start with sharding <span aria-hidden="true">→</span></a><a class="action" href="#run">Jump to Docker</a></div>
+                </div>
+                <dl class="stats" aria-label="Lab at a glance">
+                    <div><dt>Hello World tests</dt><dd>2</dd></div>
+                    <div><dt>Shards per demo</dt><dd>2</dd></div>
+                    <div><dt>Advanced lab tests</dt><dd>7</dd></div>
+                    <div><dt>Merged lab report per run</dt><dd>1</dd></div>
+                </dl>
+            </header>
+            <section id="basics">
+                <h2>What is Playwright sharding?</h2>
+                <p>Imagine two greeting cards on a table. One says “Hello, World!” and one says “Hello, Moon!” You check the World card. A friend checks the Moon card. When you both finish, every card has been checked once.</p>
+                <p>Playwright can share tests in the same way. Each test checks one thing. A <strong>shard</strong> is one share of the tests. Each person or computer can start their own share, and the two shares can run at the same time.</p>
+                <div class="cards two greetings">
+                    <article class="card"><span class="card-label">Shard 1 of 2</span><h3>Hello, World!</h3><p>Your job is to check the greeting for World.</p></article>
+                    <article class="card"><span class="card-label">Shard 2 of 2</span><h3>Hello, Moon!</h3><p>Your friend checks the greeting for Moon.</p></article>
+                </div>
+                <p>Read <code>--shard=1/2</code> aloud as “run the first share out of two.” What happens if only your friend runs <code>--shard=2/2</code>?</p>
+                <details><summary>Check your answer</summary><p>Only the Moon greeting gets checked in this example. Start the first shard too to check World.</p></details>
+            </section>
             <section id="checkout">
                 <h2>Get the classroom branch</h2>
                 <p>Clone <code>playwright-shard</code> to get this lesson and the runnable lab together. In your browser, open <code>docs/tutorials/playwright-docker-sharding.html</code> from the checkout. Keep that checkout open in your editor so you can follow the source links during class. <a href="https://github.com/PramodDutta/AdvancePlaywrightFramework3x/tree/playwright-shard">Classroom branch on GitHub</a>.</p>
@@ -46,6 +83,50 @@ cd AdvancePlaywrightFramework3x</code></pre></div>
 git switch playwright-shard
 git pull --ff-only origin playwright-shard</code></pre></div>
                 </details>
+            </section>
+
+            <section id="hello-world">
+                <h2>Hello World in two shards</h2>
+                <p>From the checkout above, use Node.js 24 and npm to install the dependencies and open the greeting lab. These tests compare text, so you can try them before installing a browser or starting Docker.</p>
+                <div class="command"><pre><code>npm ci
+cd labs/hello-sharding</code></pre></div>
+                <h3>Read the two checks</h3>
+                <p><code>greet('World')</code> makes a greeting. <code>expect(...).toBe(...)</code> checks that the letters and punctuation match. The second test asks the same question about Moon. <a href="../../labs/hello-sharding/hello.spec.ts">Open the greeting tests</a>.</p>
+                <div class="command"><pre><code class="language-typescript">import { expect, test } from '@playwright/test';
+
+function greet(name: string) {
+    return `Hello, ${name}!`;
+}
+
+test('say hello to World', () =&gt; {
+    expect(greet('World')).toBe('Hello, World!');
+});
+
+test('say hello to Moon', () =&gt; {
+    expect(greet('Moon')).toBe('Hello, Moon!');
+});</code></pre></div>
+                <h3>Run both, then try one share at a time</h3>
+                <p>Run these three lines in order. Watch the test names in the terminal. The lab sets <code>fullyParallel: true</code> so Playwright can split these two tests even though they live in one file. <a href="../../labs/hello-sharding/playwright.config.ts">Open the greeting lab config</a>.</p>
+                <div class="command"><pre><code>npx playwright test
+npx playwright test --shard=1/2
+npx playwright test --shard=2/2</code></pre></div>
+                <div class="table-wrap" tabindex="0" role="region" aria-label="Expected greeting results"><table>
+                    <thead><tr><th scope="col">Run</th><th scope="col">Names to look for</th><th scope="col">Result</th></tr></thead>
+                    <tbody>
+                        <tr><th scope="row">All tests</th><td>World and Moon</td><td>2 passed</td></tr>
+                        <tr><th scope="row">Shard 1 of 2</th><td>World</td><td>1 passed</td></tr>
+                        <tr><th scope="row">Shard 2 of 2</th><td>Moon</td><td>1 passed</td></tr>
+                    </tbody>
+                </table></div>
+                <h3>Try it with Codex</h3>
+                <p>Open this checkout in Codex and give it the prompt below. Compare its table with the names you just saw. Adding <code>--list</code> lets you see which tests a shard would run.</p>
+                <div class="command"><pre class="prompt"><code>Run both commands from labs/hello-sharding.
+npx playwright test --list --shard=1/2
+npx playwright test --list --shard=2/2
+Make a table showing each shard and its test name.
+Explain what the 2 after the slash means using the greeting cards.</code></pre></div>
+                <p>Return to the repository root for the seven-test lab. Look for one difference as you read on. Three booking tests share a booking ID. Which ones will Playwright need to keep together?</p>
+                <div class="command"><pre><code>cd ../..</code></pre></div>
             </section>
 
             <section id="model">
@@ -230,6 +311,7 @@ bash scripts/run-playwright-shards.sh api 2</code></pre></div>
                 </details>
             </section>
         </main>
+        </div>
     </div>
 </body>
 </html>
