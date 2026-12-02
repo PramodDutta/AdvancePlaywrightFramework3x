@@ -21,7 +21,9 @@
         <nav class="contents" aria-label="Lesson contents">
             <h2>In this lesson</h2>
             <ul>
+                <li><a href="#checkout">Get the classroom branch</a></li>
                 <li><a href="#model">Shards and workers</a></li>
+                <li><a href="#source">Walk through the code</a></li>
                 <li><a href="#local">Run the lab locally</a></li>
                 <li><a href="#run">Run the lab in Docker</a></li>
                 <li><a href="#inspect">Inspect test assignments</a></li>
@@ -33,6 +35,19 @@
         </nav>
 
         <main id="lesson">
+            <section id="checkout">
+                <h2>Get the classroom branch</h2>
+                <p>Clone <code>playwright-shard</code> to get this lesson and the runnable lab together. In your browser, open <code>docs/tutorials/playwright-docker-sharding.html</code> from the checkout. Keep that checkout open in your editor so you can follow the source links during class. <a href="https://github.com/PramodDutta/AdvancePlaywrightFramework3x/tree/playwright-shard">Classroom branch on GitHub</a>.</p>
+                <div class="command"><pre><code>git clone --branch playwright-shard --single-branch https://github.com/PramodDutta/AdvancePlaywrightFramework3x.git
+cd AdvancePlaywrightFramework3x</code></pre></div>
+                <details>
+                    <summary>Use an existing checkout of this repository</summary>
+                    <div class="command"><pre><code>git fetch origin
+git switch playwright-shard
+git pull --ff-only origin playwright-shard</code></pre></div>
+                </details>
+            </section>
+
             <section id="model">
                 <h2>What Playwright splits</h2>
                 <p class="intro">A shard is one assignment from the full test selection. A worker is a process inside a shard. Start <code>--shard=1/2</code> and <code>--shard=2/2</code> as separate Playwright invocations with one worker each. The invocations can run side by side on your machine or in Docker.</p>
@@ -50,6 +65,43 @@
                     </div>
                     <figcaption>Expected split for the same seven tests in both environments. The two blobs contain four and three results.</figcaption>
                 </figure>
+            </section>
+
+            <section id="source">
+                <h2>Walk through the code</h2>
+                <p>Start in the lab config, read the two specs, then follow the Docker runner from its suite selection to the merged report. For the host run, copy the Bash loop in <a href="#local">Run two shards locally</a>.</p>
+                <div class="table-wrap" tabindex="0" role="region" aria-label="Sharding source files">
+                    <table>
+                        <thead><tr><th scope="col">File</th><th scope="col">What to show students</th></tr></thead>
+                        <tbody>
+                            <tr><th scope="row"><a href="../../labs/sharding/playwright.config.ts"><code>labs/sharding/playwright.config.ts</code></a></th><td>The offline lab runs Chromium and lets Playwright split independent tests within a file.</td></tr>
+                            <tr><th scope="row"><a href="../../labs/sharding/cart.spec.ts"><code>labs/sharding/cart.spec.ts</code></a></th><td>Four cart sizes produce four independent tests. Each uses its own page fixture, an intercepted response, and the framework’s <code>CartPage</code>.</td></tr>
+                            <tr><th scope="row"><a href="../../labs/sharding/booking.spec.ts"><code>labs/sharding/booking.spec.ts</code></a></th><td>A loopback API serves the create, read and delete cases. They share the booking ID inside one serial group and use the framework’s <code>ApiHelper</code>.</td></tr>
+                            <tr><th scope="row"><a href="../../scripts/run-playwright-shards.sh"><code>scripts/run-playwright-shards.sh</code></a></th><td>The script builds the image, launches the containers, records each exit status and merges the blob reports.</td></tr>
+                            <tr><th scope="row"><a href="../../docker/playwright.Dockerfile"><code>docker/playwright.Dockerfile</code></a></th><td>The pinned Playwright image supplies Chromium and its system dependencies. The build installs the npm lockfile and checks the versions match.</td></tr>
+                            <tr><th scope="row"><a href="../../.dockerignore"><code>.dockerignore</code></a></th><td>The build context is limited to the manifests, configuration and test sources used by the image.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <h3>Point out the two settings</h3>
+                <p><code>fullyParallel</code> lets Playwright distribute the cart cases individually. <code>workers: 1</code> sets the default concurrency inside a lab invocation. The run commands also pass <code>--workers=1</code>. The separate <code>--shard</code> argument controls which tests that invocation receives. <a href="../../labs/sharding/playwright.config.ts">Open the lab config</a>.</p>
+                <div class="command"><pre><code class="language-typescript">import { defineConfig, devices } from '@playwright/test';
+
+export default defineConfig({
+    testDir: '.',
+    fullyParallel: true,
+    workers: 1,
+    forbidOnly: true,
+    projects: [{ name: 'chromium', use: devices['Desktop Chrome'] }],
+    use: { trace: 'retain-on-failure' },
+});</code></pre></div>
+                <h3>Trace what happens when Docker starts</h3>
+                <ol>
+                    <li>The <code>lab</code> argument selects the offline config. The runner builds one image and saves its ID in the run directory.</li>
+                    <li>Each <code>docker run</code> receives <code>--shard="$shard/$shards"</code>. The trailing <code>&amp;</code> starts each invocation in the background, and the bind mount gives it a folder for its own blob.</li>
+                    <li>The script waits for the containers and collects their ZIPs. Once all blobs exist, it runs <code>merge-reports</code> and prints the path to <code>html/index.html</code>.</li>
+                </ol>
+                <p>Ask students to predict which cases need to stay together. In the booking spec, find <code>bookingId = created.id</code> and follow where the read and delete cases use it. In the cart spec, find the list of item arrays and the fresh <code>page</code> fixture on each test. Confirm their predictions with <a href="#inspect">the shard listing commands</a>.</p>
             </section>
 
             <section id="local">

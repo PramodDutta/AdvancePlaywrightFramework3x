@@ -61,7 +61,10 @@ npx playwright test            # run the suite
 
 ## Playwright sharding
 
-Run the same seven-test offline lab locally and in Docker. The [HTML tutorial](docs/tutorials/playwright-docker-sharding.html) shows how to list the shards, keep their files separate, and merge the results.
+Run the same seven-test offline lab locally and in Docker. Open the [HTML tutorial](docs/tutorials/playwright-docker-sharding.html) from your checkout for the classroom walkthrough and copyable commands.
+
+- [Lab configuration and offline specs](labs/sharding/) show how Playwright splits independent cart tests and keeps a serial booking flow together.
+- [Docker runner](scripts/run-playwright-shards.sh) starts the containers and merges their results. The [Dockerfile](docker/playwright.Dockerfile) defines the runner image.
 
 ```bash
 bash scripts/run-playwright-shards.sh lab 2
