@@ -1,0 +1,17 @@
+*
+!package.json
+!package-lock.json
+!tsconfig.json
+!playwright.config.ts
+!src/
+!src/**/
+!src/**/*.ts
+!src/**/*.json
+!src/**/*.md
+!labs/
+!labs/sharding/
+!labs/sharding/*.ts
+**/dist/
+**/node_modules/
+**/.env*
+**/.npmrc*

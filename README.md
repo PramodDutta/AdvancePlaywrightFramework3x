@@ -4,7 +4,7 @@ An end-to-end test automation framework built on **Playwright + TypeScript**, us
 
 Built by [The Testing Academy](https://thetestingacademy.com).
 
-[Getting started](#getting-started) · [Running tests](#running-tests) · [Codex run screenshots](#error_user-login-in-the-visual-report) · [Framework chapters](#framework-layers) · [Quality gates](#quality-gates)
+[Getting started](#getting-started) · [Running tests](#running-tests) · [Playwright sharding](#playwright-sharding) · [Codex run screenshots](#error_user-login-in-the-visual-report) · [Framework chapters](#framework-layers) · [Quality gates](#quality-gates)
 
 ## Tech stack
 
@@ -58,6 +58,16 @@ cp .env.example .env           # then edit .env with your values
 
 npx playwright test            # run the suite
 ```
+
+## Playwright sharding
+
+Run the same seven-test offline lab locally and in Docker. The [HTML tutorial](docs/tutorials/playwright-docker-sharding.html) shows how to list the shards, keep their files separate, and merge the results.
+
+```bash
+bash scripts/run-playwright-shards.sh lab 2
+```
+
+The Docker command creates two containers and saves the merged HTML report under `reports/`.
 
 ## Running tests
 

@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Shard Playwright tests locally and in Docker · The Testing Academy</title>
+    <link rel="stylesheet" href="tutorial.css">
+    <script src="tutorial.js" defer></script>
+</head>
+<body class="sharding">
+    <a class="skip" href="#lesson">Skip to the lesson</a>
+    <header class="hero">
+        <div class="wrap hero-inner">
+            <p class="brand">The Testing Academy · Advance Playwright Framework 3x</p>
+            <h1>Shard Playwright tests locally and in Docker</h1>
+            <p>Run the same seven tests in two local processes and then in two containers. See how Playwright assigns independent and serial tests, and merge each run into one report.</p>
+        </div>
+    </header>
+
+    <div class="wrap layout">
+        <nav class="contents" aria-label="Lesson contents">
+            <h2>In this lesson</h2>
+            <ul>
+                <li><a href="#model">Shards and workers</a></li>
+                <li><a href="#local">Run the lab locally</a></li>
+                <li><a href="#run">Run the lab in Docker</a></li>
+                <li><a href="#inspect">Inspect test assignments</a></li>
+                <li><a href="#report">Merge and open the report</a></li>
+                <li><a href="#framework">Run the framework suites</a></li>
+                <li><a href="#independence">Make tests shard-ready</a></li>
+                <li><a href="#practice">Practice and troubleshoot</a></li>
+            </ul>
+        </nav>
+
+        <main id="lesson">
+            <section id="model">
+                <h2>What Playwright splits</h2>
+                <p class="intro">A shard is one assignment from the full test selection. A worker is a process inside a shard. Start <code>--shard=1/2</code> and <code>--shard=2/2</code> as separate Playwright invocations with one worker each. The invocations can run side by side on your machine or in Docker.</p>
+                <p>This framework sets <code>fullyParallel: true</code>. Independent tests can be assigned individually, even from the same file. With file-level parallelism, each file stays together within a project. A <code>test.describe.serial()</code> group stays together so its tests can share state. A serial group can therefore make shard counts and run times uneven. <a href="https://playwright.dev/docs/test-sharding">Playwright sharding</a> · <a href="https://playwright.dev/docs/test-parallel">Playwright parallelism</a>.</p>
+                <figure>
+                    <div class="cards two">
+                        <article class="card">
+                            <h3>Shard 1 · <code>1/2</code></h3>
+                            <p>One worker runs all three booking lifecycle tests and one independent cart case.</p>
+                        </article>
+                        <article class="card">
+                            <h3>Shard 2 · <code>2/2</code></h3>
+                            <p>One worker runs the other three cart cases from the same spec file.</p>
+                        </article>
+                    </div>
+                    <figcaption>Expected split for the same seven tests in both environments. The two blobs contain four and three results.</figcaption>
+                </figure>
+            </section>
+
+            <section id="local">
+                <h2>1. Run two shards locally</h2>
+                <p>From the root of your <code>playwright-shard</code> checkout, open a Bash-style terminal. Install dependencies and Chromium once. The lab intercepts the cart page in the browser and starts a booking API on loopback, so the tests can run offline after setup.</p>
+                <div class="command"><pre><code>npm ci
+npx playwright install chromium</code></pre></div>
+                <p>Start both invocations in the same terminal. Playwright keeps the test selection constant while the shard index changes. Each process gets its own test output directory, blob and log, so concurrent writes cannot overwrite the other shard’s evidence.</p>
+                <div class="command"><pre><code>mkdir -p reports
+LOCAL_RUN="$(mktemp -d "$PWD/reports/shards-local-XXXXXX")"
+mkdir "$LOCAL_RUN"/{shard-1,shard-2,blobs}
+shard_pids=()
+
+for index in 1 2; do
+  shard_dir="$LOCAL_RUN/shard-$index"
+  PLAYWRIGHT_BLOB_OUTPUT_FILE="$shard_dir/blob/report.zip" \
+    npx playwright test --config=labs/sharding/playwright.config.ts \
+      --project=chromium --workers=1 --shard="$index/2" \
+      --reporter=line,blob --output="$shard_dir/results" \
+      &gt;"$shard_dir/run.log" 2&gt;&amp;1 &amp;
+  shard_pids+=("$!")
+done
+
+local_status=0
+for pid in "${shard_pids[@]}"; do wait "$pid" || local_status=1; done
+cat "$LOCAL_RUN"/shard-{1,2}/run.log
+printf 'Local run directory: %s\nShard exit status: %s\n' "$LOCAL_RUN" "$local_status"</code></pre></div>
+                <div class="callout"><p>Look for <strong>4 passed</strong> in shard 1 and <strong>3 passed</strong> in shard 2. Keep this shell open so you can use <code>LOCAL_RUN</code> when merging reports.</p></div>
+            </section>
+
+            <section id="run">
+                <h2>2. Repeat the same run in Docker</h2>
+                <p>Start Docker and run this from the repository root. The runner builds one image, starts the same test config in two containers with shard indices <code>1/2</code> and <code>2/2</code>, and merges the resulting blobs. The lab containers run with networking disabled and keep their booking server on their own loopback interface.</p>
+                <div class="command"><pre><code>bash scripts/run-playwright-shards.sh lab 2</code></pre></div>
+                <p>Expect the same four and three passing results. Copy the printed Docker run directory. The first image build downloads the official Playwright <code>v1.64.1-noble</code> image and installs the locked npm dependencies. The Dockerfile checks that the package version matches the browser image. <a href="../../docker/playwright.Dockerfile">Lab Dockerfile</a> · <a href="https://playwright.dev/docs/docker">Playwright Docker image</a>.</p>
+                <details>
+                    <summary>Run one shard with <code>docker run</code></summary>
+                    <p>Use the image ID from the complete Docker run. This example prints shard 1’s result to the terminal. Change <code>1/2</code> to <code>2/2</code> to run the other shard.</p>
+                    <div class="command"><pre><code>RUN_DIR="/paste/the/printed/docker/run/directory"
+docker run --rm --init --ipc=host --network none \
+  "$(cat "$RUN_DIR/image-id")" test \
+  --config=labs/sharding/playwright.config.ts --project=chromium \
+  --workers=1 --reporter=line --shard=1/2</code></pre></div>
+                </details>
+            </section>
+
+            <section id="inspect">
+                <h2>3. Inspect the test assignments</h2>
+                <p>Use <code>--list</code> to display the selected tests without launching Chromium. Both shard commands use the same config and Chromium project.</p>
+                <div class="command"><pre><code>for index in 1 2; do
+  npx playwright test --config=labs/sharding/playwright.config.ts \
+    --project=chromium --reporter=list --shard="$index/2" --list
+done</code></pre></div>
+                <p>To inspect the Docker selection, use the image saved for that run.</p>
+                <div class="command"><pre><code>RUN_DIR="/paste/the/printed/docker/run/directory"
+for index in 1 2; do
+  docker run --rm --network none "$(cat "$RUN_DIR/image-id")" test \
+    --config=labs/sharding/playwright.config.ts \
+    --project=chromium --reporter=list --shard="$index/2" --list
+done</code></pre></div>
+                <p>Find the three booking tests together on one shard. Then find <code>cart.spec.ts</code> on both shards. The first booking test saves the ID that the read and delete tests use. Each cart case gets its own Playwright page and declares its own expected names. <a href="../../labs/sharding/booking.spec.ts">Booking spec</a> · <a href="../../labs/sharding/cart.spec.ts">Cart spec</a>.</p>
+            </section>
+
+            <section id="report">
+                <h2>4. Merge and open the HTML reports</h2>
+                <h3>Local report</h3>
+                <p>Copy the finished blobs into one directory under unique names, then run <code>merge-reports</code>. Use the same <code>LOCAL_RUN</code> variable from step 1.</p>
+                <div class="command"><pre><code>cp "$LOCAL_RUN/shard-1/blob/report.zip" "$LOCAL_RUN/blobs/report-1.zip" &amp;&amp;
+cp "$LOCAL_RUN/shard-2/blob/report.zip" "$LOCAL_RUN/blobs/report-2.zip" &amp;&amp;
+PLAYWRIGHT_HTML_OUTPUT_DIR="$LOCAL_RUN/html" PLAYWRIGHT_HTML_OPEN=never \
+  npx playwright merge-reports --reporter=html "$LOCAL_RUN/blobs"</code></pre></div>
+                <div class="command"><pre><code>npx playwright show-report "$LOCAL_RUN/html"</code></pre></div>
+                <h3>Docker report</h3>
+                <p>The runner waits for both containers, copies their blobs out of separate bind mounts, and merges them with the image’s Playwright CLI. A failed test can still appear in a merged report. The runner exits with a failing status if a shard failed. <a href="https://playwright.dev/docs/test-sharding#merging-reports-from-multiple-shards">Playwright blob reports</a>.</p>
+                <div class="command"><pre><code>RUN_DIR="/paste/the/printed/docker/run/directory"
+docker run --rm -p 127.0.0.1:9323:9323 \
+  --mount "type=bind,source=$RUN_DIR/html,target=/report,readonly" \
+  "$(cat "$RUN_DIR/image-id")" show-report /report --host 0.0.0.0 --port 9323</code></pre></div>
+                <p>Open each report and check that it contains the same seven tests. Select an individual test to find its steps and any attachments. Press <kbd>Ctrl</kbd>+<kbd>C</kbd> to stop the current report server before opening the second report. <a href="http://127.0.0.1:9323">Local report server</a>.</p>
+                <div class="callout"><p>The sharded command explicitly selects the line and blob reporters. The framework’s usual commands still use its TTA custom reporter, HTML reporter and DeFlaky JSON output. <a href="../../playwright.config.ts">Framework reporter configuration</a>.</p></div>
+            </section>
+
+            <section id="framework">
+                <h2>5. Shard the framework’s real UI and API cases</h2>
+                <p>Both commands use the framework’s existing Chromium project and tests. Run them separately against their own demo targets.</p>
+                <div class="command"><pre><code>bash scripts/run-playwright-shards.sh ui 2
+bash scripts/run-playwright-shards.sh api 2</code></pre></div>
+                <div class="table-wrap" tabindex="0" role="region" aria-label="Framework suites">
+                    <table>
+                        <thead><tr><th scope="col">Suite</th><th scope="col">Tests selected</th><th scope="col">Target</th></tr></thead>
+                        <tbody>
+                            <tr><th scope="row"><code>ui</code></th><td>The locked-out and successful checkout fixture cases, plus the <code>error_user</code> inventory check.</td><td><code>app.thetestingacademy.com</code></td></tr>
+                            <tr><th scope="row"><code>api</code></th><td>Raw ping, the serial raw auth/create/update flow, and the independent <code>ApiHelper</code> create and update tests.</td><td><code>restful-booker.herokuapp.com</code></td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <p>These demos use public test data. The image receives each demo’s <code>BASE_URL</code> explicitly, and the API run receives the published Booker demo login. AI, intentionally failing and flaky demonstrations sit outside these selections. Use the offline lab whenever you need a repeatable run without availability or rate limits from the demo sites. <a href="../../scripts/run-playwright-shards.sh">Suite filters and environment</a>.</p>
+            </section>
+
+            <section id="independence">
+                <h2>6. Decide what can run independently</h2>
+                <ul>
+                    <li><strong>UI fixtures.</strong> Let each test request the page and login state it needs. When a test mutates shared server-side account data, reserve a unique account for each concurrently active worker.</li>
+                    <li><strong>API data.</strong> Create a booking inside the test and clean it up by its returned ID. A create/update/read/delete lifecycle can run as one test with named <code>test.step()</code> blocks. Keep a serial group when the lesson needs separate dependent cases. Playwright skips the remaining serial cases after a failure and retries the group together when retries are enabled.</li>
+                    <li><strong>Shared files and services.</strong> Use test-scoped artifact paths such as <code>testInfo.outputPath()</code>. When several workers or shards use the same external service, include run and shard identifiers in resource names alongside test or worker identifiers.</li>
+                    <li><strong>CI jobs.</strong> Give each matrix job the same build and filters, plus one shard index. Upload each ZIP with a distinct artifact name, download all ZIPs in a later job, and merge after the shards finish. Keep at least one worker per job and tune the worker count against CPU and service capacity.</li>
+                </ul>
+                <p><a href="https://playwright.dev/docs/test-parallel">Playwright fixtures, parallelism and isolation</a> · <a href="https://playwright.dev/docs/test-sharding#github-actions-example">Playwright CI example</a>.</p>
+            </section>
+
+            <section id="practice">
+                <h2>Practice and troubleshoot</h2>
+                <p>Compare the local and Docker reports to find the same serial booking group and independent cart cases. Then run <code>bash scripts/run-playwright-shards.sh lab 1</code> and compare it with Docker’s two-shard run. Measure wall-clock time after the image is cached. Container startup can dominate a suite this small.</p>
+                <p>For a failure exercise, change the booking creation assertion from <code>201</code> to <code>200</code> in the lab spec. Rerun two shards and look for the failure and two skipped serial tests in the merged report. Restore the assertion afterward.</p>
+                <details>
+                    <summary>Chromium cannot find its browser executable</summary>
+                    <p>For a local run, install Chromium with <code>npx playwright install chromium</code>. On Linux, use <code>npx playwright install --with-deps chromium</code> if browser system libraries are missing. For Docker, check the locked <code>@playwright/test</code> version against the image tag and rebuild them together.</p>
+                </details>
+                <details>
+                    <summary>A shard report is missing</summary>
+                    <p>Read that shard’s <code>run.log</code> under the printed directory. Fix the build, container or selection error and rerun with a fresh report directory before merging.</p>
+                </details>
+                <details>
+                    <summary>The Docker build or one container will not start</summary>
+                    <p>Check <code>docker info</code> and confirm the project folder is available to Docker Desktop. If the machine is short on memory, stop idle containers or start with one shard. A container’s <code>localhost</code> refers to that container.</p>
+                </details>
+            </section>
+        </main>
+    </div>
+</body>
+</html>
