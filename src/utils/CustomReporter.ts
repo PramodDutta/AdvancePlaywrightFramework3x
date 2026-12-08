@@ -45,6 +45,7 @@ export interface TestData {
     describePath: string[];
     location: string;
     duration: number;
+    startTime?: Date;
     status: 'passed' | 'failed' | 'skipped' | 'timedOut';
     retry: number;
     screenshots: { name: string; path: string }[];
@@ -84,7 +85,6 @@ class CustomTTAReporter implements Reporter {
     private outputFile: string = 'tta-report/index.html';
     private runId: string = '';
     private testStepsMap: Map<string, StepData[]> = new Map();
-    private testStartTimeMap: Map<string, number> = new Map();
     private testStepCounterMap: Map<string, number> = new Map();
     private testCounter: number = 0;
     // Media filenames must use a per-test index. testCounter is bumped in
@@ -133,9 +133,8 @@ class CustomTTAReporter implements Reporter {
         console.log(`📡 Real-time report: ${this.outputFile}`);
     }
 
-    onTestBegin(test: TestCase): void {
+    onTestBegin(test: TestCase, result: TestResult): void {
         this.testStepsMap.set(test.id, []);
-        this.testStartTimeMap.set(test.id, Date.now());
         this.testStepCounterMap.set(test.id, 0);
         this.testCounter++;
         this.testIndexMap.set(test.id, this.testCounter);
@@ -161,6 +160,7 @@ class CustomTTAReporter implements Reporter {
             describePath: describePath,
             location: `${test.location.file}:${test.location.line}`,
             duration: 0,
+            startTime: result.startTime,
             status: 'passed',
             retry: 0,
             screenshots: [],
@@ -178,13 +178,13 @@ class CustomTTAReporter implements Reporter {
         }
     }
 
-    onStepEnd(test: TestCase, _result: TestResult, step: TestStep): void {
+    onStepEnd(test: TestCase, result: TestResult, step: TestStep): void {
         if (step.category === 'test.step') {
             const duration = step.duration ? `(${step.duration}ms)` : '';
             const status = step.error ? '❌' : '✅';
             console.log(`   ${status} ${step.title} ${duration}`);
 
-            const testStartTime = this.testStartTimeMap.get(test.id) || Date.now();
+            const testStartTime = result.startTime.getTime();
             const stepCounter = this.testStepCounterMap.get(test.id) || 0;
             const testSteps = this.testStepsMap.get(test.id) || [];
 
@@ -384,6 +384,7 @@ class CustomTTAReporter implements Reporter {
             describePath: describePath,
             location: `${test.location.file.split('/').pop()}:${test.location.line}`,
             duration: result.duration,
+            startTime: result.startTime,
             status: status,
             retry: result.retry,
             screenshots: screenshots,
@@ -454,9 +455,10 @@ class CustomTTAReporter implements Reporter {
         return html;
     }
 
-    async onEnd(_result: FullResult): Promise<void> {
-        this.endTime = new Date();
-        const duration = this.formatDuration(this.endTime.getTime() - this.startTime.getTime());
+    async onEnd(result: FullResult): Promise<void> {
+        this.startTime = result.startTime;
+        this.endTime = new Date(result.startTime.getTime() + result.duration);
+        const duration = this.formatDuration(result.duration);
         const passRate = this.suiteStats.total > 0
             ? ((this.suiteStats.passed / this.suiteStats.total) * 100).toFixed(1)
             : '0';
@@ -1139,7 +1141,7 @@ class CustomTTAReporter implements Reporter {
 
             const author = process.env.TEST_AUTHOR || 'TTA-QA';
 
-            const testStartTime = new Date(this.startTime.getTime());
+            const testStartTime = test.startTime ?? this.startTime;
             const testEndTime = new Date(testStartTime.getTime() + test.duration);
 
             const firstScreenshot = test.screenshots[0]?.path || (test.steps.find(s => s.screenshot)?.screenshot) || '';

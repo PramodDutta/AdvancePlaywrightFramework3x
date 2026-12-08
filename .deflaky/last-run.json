@@ -1,0 +1,31 @@
+{
+  "command": "npx playwright test src/tests/aiTests/e2e-checkout-flaky.spec.ts --project=chromium",
+  "date": "2026-11-14T02:11:53.934Z",
+  "runs": 2,
+  "totalDurationMs": 15911,
+  "result": {
+    "flakeScore": 50,
+    "totalTests": 2,
+    "stableTests": 1,
+    "flakyTests": 1,
+    "failingTests": 0,
+    "details": [
+      {
+        "testName": "[chromium] should show the expected items in cart (flaky)",
+        "filePath": "aiTests/e2e-checkout-flaky.spec.ts",
+        "passRate": 50,
+        "totalRuns": 2,
+        "passCount": 1,
+        "failCount": 1
+      },
+      {
+        "testName": "[chromium] should complete checkout successfully (stable)",
+        "filePath": "aiTests/e2e-checkout-flaky.spec.ts",
+        "passRate": 100,
+        "totalRuns": 2,
+        "passCount": 2,
+        "failCount": 0
+      }
+    ]
+  }
+}

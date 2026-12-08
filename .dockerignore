@@ -1,0 +1,9 @@
+*
+!package.json
+!package-lock.json
+!tsconfig.json
+!playwright.config.ts
+!src/
+!src/**/
+!src/**/*.ts
+!src/**/*.json

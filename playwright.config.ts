@@ -35,6 +35,7 @@ function resolveBaseURL(): string {
  */
 export default defineConfig({
   testDir: './src/tests',
+  testMatch: ['**/*.@(spec|test).?(c|m)[jt]s?(x)', '**/e2e-shard/login-spec-*.ts'],
   /* Run tests in files in parallel */
   fullyParallel: true,
   /* Fail the build on CI if you accidentally left test.only in the source code. */
