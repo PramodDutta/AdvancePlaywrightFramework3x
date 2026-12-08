@@ -1,0 +1,12 @@
+%%{init: {"theme":"base","themeVariables":{"fontFamily":"Arial, sans-serif","fontSize":"18px","lineColor":"#49647d","edgeLabelBackground":"#fff"},"flowchart":{"curve":"linear","nodeSpacing":24,"rankSpacing":34}}}%%
+flowchart LR
+    A["Add a CartPage method"] -->|"npm version minor"| B["1.1.0"]
+    B -->|"npm publish"| N[("Nexus versions<br/>1.0.0 and 1.1.0")]
+    N -->|"keep current pin"| R1["Repository 1<br/>1.0.0"]
+    N -->|"update lockfile"| R2["Repository 2<br/>1.1.0"]
+    classDef action fill:#eaf2ff,stroke:#325981,color:#112e49,stroke-width:2px;
+    classDef registry fill:#d5f3e8,stroke:#18755d,color:#104636,stroke-width:3px;
+    classDef consumer fill:#fff0d7,stroke:#99631b,color:#53350a,stroke-width:2px;
+    class A,B action;
+    class N registry;
+    class R1,R2 consumer;

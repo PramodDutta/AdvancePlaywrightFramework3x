@@ -1,0 +1,12 @@
+name: ttacart-private-npm
+services:
+  nexus:
+    image: sonatype/nexus3:3.98.3-ubi
+    ports:
+      - "127.0.0.1:4873:8081"
+    volumes:
+      - nexus-data:/nexus-data
+    stop_grace_period: 2m
+
+volumes:
+  nexus-data:

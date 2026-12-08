@@ -30,6 +30,7 @@ AdvancePlaywrightFramework3x
 │   ├── testdata/    → Test data files (logintestdata.json: the six TTACart users; booking.data.ts: random bookings; jsonschema/: AJV schemas)
 │   ├── tests/       → Test cases (*.spec.ts), e2e/ for full checkout journeys, apiTests/ for API specs
 │   └── utils/       → UtilElementLocator, logger, reporter, DataGenerator, visualSteps, ApiHelper, data readers
+├── private-npm-nexus/ → Docker registry, shared npm package and two standalone Playwright projects
 ├── docs/
 ├── rules/
 ├── learnings/       → Notes on non-obvious problems and how they were solved
@@ -54,6 +55,23 @@ cp .env.example .env           # then edit .env with your values
 
 npx playwright test            # run the suite
 ```
+
+## Share TTA Cart code through private npm
+
+The two Playwright projects in this lab install `@tta/tta-cart-common` from a private Docker-hosted Nexus registry. The package owns the login, inventory and cart page objects, their Playwright fixtures, and the shared locator and reporting helpers. Each project owns its scenario and pins the release it uses.
+
+<img src="learnings/diagrams/tta-cart-nexus-flow.png" width="460" alt="The publisher sends the compiled shared package to Docker Nexus. Both test repositories install it with reader credentials.">
+
+| Consumer | What its test checks |
+| --- | --- |
+| [Repository 1](private-npm-nexus/repository-1/tests/locked-out-login.spec.ts) | A locked-out shopper sees the expected error and stays on the login page. |
+| [Repository 2](private-npm-nexus/repository-2/tests/add-to-cart.spec.ts) | A signed-in shopper adds the red shirt and finds it in the cart. |
+
+Both tests passed with version `1.0.0` installed from local Nexus. Check privacy by requesting the tarball without credentials. HTTP `401` confirms access is restricted. A new release is a separate version. In the example below, repository 2 adopts a new cart assertion while repository 1 keeps its existing lockfile.
+
+![Example minor release with repository 1 on version 1.0.0 and repository 2 on version 1.1.0](learnings/diagrams/tta-cart-version-upgrade.png)
+
+Follow the guide to provision Nexus on a laptop, AWS EC2, or DigitalOcean, choose what belongs in the common package, publish and inspect a version, and upgrade each consumer. [Step-by-step Nexus guide](learnings/2026-12-08-private-npm-nexus.md) · [Runnable lab](private-npm-nexus/README.md)
 
 ## Running tests
 

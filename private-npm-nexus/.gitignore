@@ -1,0 +1,7 @@
+.local/
+node_modules/
+dist/
+logs/
+playwright-report/
+test-results/
+*.tgz

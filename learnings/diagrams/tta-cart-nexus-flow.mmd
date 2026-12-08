@@ -1,0 +1,12 @@
+%%{init: {"theme":"base","themeVariables":{"fontFamily":"Arial, sans-serif","fontSize":"20px","lineColor":"#49647d","background":"#ffffff","edgeLabelBackground":"#ffffff"},"flowchart":{"curve":"linear","htmlLabels":true,"nodeSpacing":40,"rankSpacing":46,"padding":18}}}%%
+flowchart TD
+    A["Shared TTA Cart code<br/>Page objects, fixtures and helpers"] --> B["Build and version<br/>JavaScript + TypeScript declarations"]
+    B -->|"npm publish · publisher"| N[("Docker Nexus · tta-npm<br/>Local, AWS EC2 or DigitalOcean")]
+    N -->|"npm ci · reader"| R1["Repository 1<br/>Locked-out login test"]
+    N -->|"npm ci · reader"| R2["Repository 2<br/>Add-to-cart test"]
+    classDef src fill:#eaf2ff,stroke:#325981,color:#112e49,stroke-width:2px;
+    classDef nexus fill:#d5f3e8,stroke:#18755d,color:#104636,stroke-width:3px;
+    classDef repo fill:#fff0d7,stroke:#99631b,color:#53350a,stroke-width:2px;
+    class A,B src;
+    class N nexus;
+    class R1,R2 repo;

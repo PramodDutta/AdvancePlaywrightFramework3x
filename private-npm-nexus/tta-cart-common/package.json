@@ -1,0 +1,29 @@
+{
+  "name": "@tta/tta-cart-common",
+  "version": "1.0.0",
+  "description": "Shared TTA Cart Playwright page objects, fixtures, and utilities",
+  "license": "UNLICENSED",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "registry": "http://127.0.0.1:4873/repository/tta-npm/"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "prepack": "npm run build"
+  },
+  "peerDependencies": {
+    "@playwright/test": "^1.64.1"
+  },
+  "dependencies": {
+    "winston": "^3.19.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.64.1",
+    "@types/node": "22.19.0",
+    "typescript": "5.9.3"
+  }
+}
